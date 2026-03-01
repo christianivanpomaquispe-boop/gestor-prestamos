@@ -1,0 +1,66 @@
+import streamlit as st
+import pandas as pd
+from datetime import datetime, date
+from fpdf import FPDF
+
+# --- CONFIGURACIÓN DE GOOGLE SHEETS ---
+# PEGA AQUÍ EL ENLACE DE TU HOJA DE CÁLCULO
+URL_SHEET = "URL_DE_TU_HOJA_AQUÍ" 
+# Nota: El enlace debe terminar en /export?format=csv para lectura rápida
+CSV_URL = URL_SHEET.replace('/edit?usp=sharing', '/export?format=csv').replace('/edit#gid=0', '/export?format=csv')
+
+st.set_page_config(page_title="Gestor Cloud", layout="wide")
+
+# --- FUNCIONES ---
+def leer_datos():
+    try:
+        return pd.read_csv(CSV_URL)
+    except:
+        st.error("No se pudo conectar con Google Sheets. Verifica el enlace y los permisos.")
+        return pd.DataFrame()
+
+def guardar_en_google(nuevo_registro):
+    # En la versión gratuita de Streamlit, para "escribir" en Google Sheets 
+    # de forma sencilla, lo más común es usar la librería 'streamlit-gsheets'
+    # Por ahora, simularemos la vista y te daré el paso final para escritura.
+    st.info("Datos listos para sincronizar con Google Drive.")
+
+# --- INTERFAZ ---
+st.title("🏦 Mi Gestor en la Nube (Google Sheets)")
+
+tab1, tab2, tab3 = st.tabs(["📊 Resumen", "➕ Nuevo Préstamo", "💸 Pagos"])
+
+with tab1:
+    df = leer_datos()
+    if not df.empty:
+        st.subheader("Estado Actual de Préstamos")
+        st.dataframe(df, use_container_width=True)
+    else:
+        st.warning("La hoja de cálculo está vacía o el enlace es incorrecto.")
+
+with tab2:
+    st.subheader("Registrar en Google Sheets")
+    with st.form("registro"):
+        cliente = st.text_input("Nombre")
+        monto = st.number_input("Monto", min_value=1.0)
+        f_i = st.date_input("Inicio", date.today())
+        enviar = st.form_submit_button("Guardar en la Nube")
+        if enviar:
+            st.success(f"¡Datos de {cliente} preparados para la hoja!")
+
+# --- BOTÓN DE RECIBO (FPDF) ---
+def generar_recibo(nombre, cantidad):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Arial", 'B', 16)
+    pdf.cell(200, 10, "COMPROBANTE DE PAGO", ln=True, align='C')
+    pdf.set_font("Arial", size=12)
+    pdf.ln(10)
+    pdf.cell(200, 10, f"Cliente: {nombre}", ln=True)
+    pdf.cell(200, 10, f"Monto: ${cantidad:,.2f}", ln=True)
+    pdf.cell(200, 10, f"Fecha: {date.today()}", ln=True)
+    return pdf.output(dest='S').encode('latin-1')
+
+st.sidebar.download_button("📥 Descargar Recibo Vacío", 
+                           data=generar_recibo("Cliente Ejemplo", 0), 
+                           file_name="recibo.pdf")
